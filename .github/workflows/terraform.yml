@@ -97,52 +97,14 @@ jobs:
         if: steps.plan.outcome == 'failure'
         run: exit 1
 
-      - name: Upload plan
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
-        with:
-          name: tfplan
-          path: ${{ env.TF_DIR }}/tfplan
-
-  apply:
-    name: Terraform Apply
-    needs: plan
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    environment: production
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-region: ${{ env.AWS_REGION }}
-          role-to-assume: ${{ secrets.INFRA_ROLE_ARN }}
-
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: ${{ env.TF_VERSION }}
-
-      - name: Init
-        run: terraform init -input=false
-        working-directory: ${{ env.TF_DIR }}
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: tfplan
-          path: ${{ env.TF_DIR }}
-
       - name: Apply
+        if: github.event_name != 'pull_request'
         run: terraform apply -auto-approve -input=false tfplan
         working-directory: ${{ env.TF_DIR }}
 
       - name: Outputs
+        if: github.event_name != 'pull_request'
         run: |
           terraform output -json > outputs.json
           { echo '## Terraform outputs'; echo '```json'; cat outputs.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
         working-directory: ${{ env.TF_DIR }}
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: outputs
-          path: ${{ env.TF_DIR }}/outputs.json

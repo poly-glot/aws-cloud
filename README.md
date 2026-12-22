@@ -131,8 +131,8 @@ gh secret set DONATION_STRIPE_SECRET_KEY -R poly-glot/aws-cloud
 gh secret set SHORTEN_ORIGIN_VERIFY -R poly-glot/aws-cloud --body "$(openssl rand -base64 32)"
 ```
 
-The apply job runs in the `production` environment; add a required reviewer there once the platform
-is stable. The `Outputs` step of every apply writes every output to the run summary, which is where
+Plan and apply run in one job, so the plan file, which holds secrets in clear text, never leaves the
+runner. Never upload it as an artifact: this repository is public. The `Outputs` step of every apply writes every output to the run summary, which is where
 the values for an app repository come from.
 
 ## Onboarding an app
@@ -143,11 +143,10 @@ the values for an app repository come from.
    `gh api repos/poly-glot/<app>/actions/oidc/customization/sub --jq .sub_claim_prefix`.
 2. Add `<app> = module.<app>.wiring` to `terraform/apps/outputs.tf`.
 3. Open a pull request, read the plan, merge. CI applies.
-4. Give the app repository what it needs, from the `outputs` artifact of the apply:
+4. Give the app repository what it needs. Save the JSON from the apply's run summary as `outputs.json`:
 
 ```bash
 APP=myapp
-gh run download -R poly-glot/aws-cloud -n outputs
 gh secret set AWS_DEPLOY_ROLE_ARN -R poly-glot/$APP --body "$(jq -r .apps.value.$APP.deploy_role_arn outputs.json)"
 gh variable set SITES_BUCKET      -R poly-glot/$APP --body "$(jq -r .apps.value.$APP.sites_bucket outputs.json)"
 gh variable set DISTRIBUTION_ID   -R poly-glot/$APP --body "$(jq -r .apps.value.$APP.distribution_id outputs.json)"
